@@ -1,8 +1,8 @@
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import "./App.css";
 
-const API_BASE_URL = "http://127.0.0.1:8000";
+const API_BASE_URL = "/api";
 const ASK_URL = `${API_BASE_URL}/ask`;
 const UPLOAD_URL = `${API_BASE_URL}/upload`;
 
@@ -21,6 +21,22 @@ function App() {
   const [uploading, setUploading] = useState(false);
   const [uploadMessage, setUploadMessage] = useState("");
   const [uploadError, setUploadError] = useState("");
+  const [apiStatus, setApiStatus] = useState("checking");
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    fetch(`${API_BASE_URL}/health`, { signal: controller.signal })
+      .then((response) => {
+        if (!response.ok) throw new Error("Health check failed");
+        setApiStatus("ready");
+      })
+      .catch((err) => {
+        if (err.name !== "AbortError") setApiStatus("unavailable");
+      });
+
+    return () => controller.abort();
+  }, []);
 
   // Ask a question
   async function handleSubmit(event) {
@@ -130,11 +146,17 @@ function App() {
         );
       }
 
-      setUploadMessage(
-        `${data.filename} uploaded and indexed successfully. ` +
-          `${data.chunks_indexed} chunks indexed.`,
-      );
-
+      if (data.duplicate) {
+        setUploadMessage(
+          `${data.filename} is already available in the knowledge base. ` +
+            `No new chunks were added. Total chunks: ${data.total_chunks}.`,
+        );
+      } else {
+        setUploadMessage(
+          `${data.filename} uploaded and indexed successfully. ` +
+            `${data.chunks_indexed} chunks added.`,
+        );
+      }
       // Clear the selected file in React state.
       setSelectedFile(null);
 
@@ -161,7 +183,13 @@ function App() {
           <p>Enterprise RAG · Company documents</p>
         </div>
 
-        <span className="status">● Ready to help</span>
+        <span className={`status ${apiStatus}`}>
+          {apiStatus === "ready"
+            ? "● Ready to help"
+            : apiStatus === "unavailable"
+              ? "● Service unavailable"
+              : "● Connecting"}
+        </span>
       </header>
 
       <section className="chat-panel">

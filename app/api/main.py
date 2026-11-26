@@ -26,8 +26,11 @@ MAX_FILE_SIZE = 10 * 1024 * 1024  # 10 MB
 async def lifespan(app: FastAPI):
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
-    app.state.rag_service = RAGService()
     app.state.document_indexer = DocumentIndexer()
+    app.state.rag_service = RAGService(
+        embedding_model=app.state.document_indexer.model,
+        collection=app.state.document_indexer.collection,
+    )
 
     yield
 
@@ -73,10 +76,15 @@ def home():
 @app.get("/health")
 def health(request: Request):
     service = getattr(request.app.state, "rag_service", None)
+    chunk_count = service.collection.count() if service else 0
 
     return {
         "status": "healthy" if service else "starting",
         "service": "Enterprise RAG Knowledge Assistant",
+        "chunks_indexed": chunk_count,
+        "llm_configured": bool(
+            service and service.llm.client is not None
+        ),
     }
 
 
@@ -174,10 +182,15 @@ async def upload_document(
             document_id,
         )
 
+        # Remove the newly uploaded physical file if identical content is
+        # already indexed.
+        if result.get("duplicate"):
+            stored_path.unlink(missing_ok=True)
+
         return {
-    **result,
-    "document_id": document_id,
-}
+            **result,
+            "document_id": document_id,
+        }
 
     except HTTPException:
         stored_path.unlink(missing_ok=True)
@@ -190,7 +203,6 @@ async def upload_document(
             detail=str(exc),
         ) from exc
 
-    
     except Exception:
         logger.exception(
             "Document upload/indexing failed for %s",

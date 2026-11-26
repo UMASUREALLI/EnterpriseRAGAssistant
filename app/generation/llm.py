@@ -11,15 +11,8 @@ load_dotenv()
 
 class KnowledgeAssistantLLM:
     def __init__(self):
-        api_key = os.getenv("GROQ_API_KEY")
-
-        if not api_key:
-            raise RuntimeError(
-                "GROQ_API_KEY is missing. "
-                "Add it to the project's .env file."
-            )
-
-        self.client = Groq(api_key=api_key)
+        self.api_key = os.getenv("GROQ_API_KEY")
+        self.client = Groq(api_key=self.api_key) if self.api_key else None
 
         self.model_name = os.getenv(
             "GROQ_MODEL",
@@ -34,6 +27,12 @@ class KnowledgeAssistantLLM:
                 "I couldn't find relevant information in the "
                 "available documents. Please contact HR or "
                 "upload the relevant policy document."
+            )
+
+        if self.client is None:
+            raise RuntimeError(
+                "GROQ_API_KEY is missing. Configure it in the deployment "
+                "environment before asking questions."
             )
 
         user_prompt = build_prompt(question, documents)

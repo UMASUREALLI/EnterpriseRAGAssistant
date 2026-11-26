@@ -1,0 +1,28 @@
+
+# Python virtual environment
+.venv/
+venv/
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Environment secrets
+.env
+.env.*
+
+# Git files
+.git/
+
+# Testing and development cache
+.pytest_cache/
+.mypy_cache/
+
+# Persistent application data
+data/
+*.zip
+
+# Frontend is built separately
+frontend/
+
+# Existing Docker configuration files are not needed in build context

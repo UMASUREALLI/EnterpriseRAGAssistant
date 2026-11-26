@@ -1,4 +1,5 @@
 
+import logging
 from pathlib import Path
 
 import chromadb
@@ -14,37 +15,39 @@ DATABASE_PATH = PROJECT_ROOT / "data" / "chroma_db"
 EMBEDDING_MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
 COLLECTION_NAME = "company_documents"
 
+logger = logging.getLogger(__name__)
+
 
 class RAGService:
     """Runs retrieval, reranking, and answer generation."""
 
-    def __init__(self):
-        print("Loading the RAG service...")
+    def __init__(self, embedding_model=None, collection=None):
+        logger.info("Loading the RAG service")
 
-        self.embedding_model = SentenceTransformer(
-            EMBEDDING_MODEL_NAME
+        DATABASE_PATH.mkdir(parents=True, exist_ok=True)
+
+        self.embedding_model = embedding_model or SentenceTransformer(
+            EMBEDDING_MODEL_NAME,
         )
 
-        self.chroma_client = chromadb.PersistentClient(
-            path=str(DATABASE_PATH)
-        )
-
-        self.collection = self.chroma_client.get_collection(
-            COLLECTION_NAME
-        )
-
-        if self.collection.count() == 0:
-            raise RuntimeError(
-                "The document collection is empty. "
-                "Run python -m scripts.ingest_documents first."
+        if collection is None:
+            self.chroma_client = chromadb.PersistentClient(
+                path=str(DATABASE_PATH),
             )
+            self.collection = self.chroma_client.get_or_create_collection(
+                name=COLLECTION_NAME,
+                metadata={"hnsw:space": "cosine"},
+            )
+        else:
+            self.chroma_client = None
+            self.collection = collection
 
         self.reranker = DocumentReranker()
         self.llm = KnowledgeAssistantLLM()
 
-        print(
-            f"RAG service ready: "
-            f"{self.collection.count()} chunks indexed."
+        logger.info(
+            "RAG service ready: %s chunks indexed",
+            self.collection.count(),
         )
 
     def ask(self, question: str) -> dict:
@@ -53,6 +56,18 @@ class RAGService:
         if not question:
             raise ValueError("Question cannot be empty.")
 
+        collection_count = self.collection.count()
+
+        if collection_count == 0:
+            return {
+                "question": question,
+                "answer": (
+                    "The knowledge base is empty. Upload a PDF, TXT, or "
+                    "DOCX document, then ask your question again."
+                ),
+                "sources": [],
+            }
+
         # 1. Embed the user's question.
         query_embedding = self.embedding_model.encode(
             [question],
@@ -60,7 +75,7 @@ class RAGService:
         ).tolist()
 
         # 2. Retrieve more candidates for reranking.
-        result_count = min(10, self.collection.count())
+        result_count = min(10, collection_count)
 
         results = self.collection.query(
             query_embeddings=query_embedding,
@@ -136,10 +151,11 @@ class RAGService:
             seen_ranked.add(key)
             unique_ranked.append(document)
 
-        print(
-            f"Question: {question}\n"
-            f"Unique retrieved chunks: {len(documents)}\n"
-            f"Chunks passed to LLM: {len(unique_ranked)}"
+        logger.info(
+            "Question processed: %s unique chunks retrieved, %s passed "
+            "to the LLM",
+            len(documents),
+            len(unique_ranked),
         )
 
         # 4. Generate the grounded answer.

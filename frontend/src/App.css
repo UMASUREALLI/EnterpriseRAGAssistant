@@ -73,6 +73,14 @@ button:disabled {
   font-size: 12px;
 }
 
+.status.checking {
+  color: #6d778b;
+}
+
+.status.unavailable {
+  color: #a12626;
+}
+
 .chat-panel {
   max-width: 900px;
   min-height: 650px;

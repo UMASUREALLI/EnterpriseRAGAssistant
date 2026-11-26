@@ -27,10 +27,15 @@ def calculate_content_hash(text: str) -> str:
 
 
 class DocumentIndexer:
-    def __init__(self):
+    def __init__(self, model=None, collection=None):
         print("Initializing document indexer...")
 
-        self.model = SentenceTransformer(MODEL_NAME)
+        DATABASE_DIR.mkdir(parents=True, exist_ok=True)
+        self.model = model or SentenceTransformer(MODEL_NAME)
+
+        if collection is not None:
+            self.collection = collection
+            return
 
         client = chromadb.PersistentClient(
             path=str(DATABASE_DIR)

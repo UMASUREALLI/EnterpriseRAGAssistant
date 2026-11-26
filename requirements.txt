@@ -6,4 +6,4 @@ sentence-transformers
 chromadb
 python-dotenv
 groq
-pytest
+python-multipart

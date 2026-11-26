@@ -1,0 +1,52 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    image: enterprise-rag-api:1.0
+
+    ports:
+      - "${API_PORT:-8000}:8000"
+
+    env_file:
+      - .env
+
+    volumes:
+      - ./data:/app/data
+
+    networks:
+      - rag-network
+
+    restart: unless-stopped
+    init: true
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: dockerfile
+
+    image: enterprise-rag-frontend:1.0
+
+    ports:
+      - "${APP_PORT:-8080}:80"
+
+    depends_on:
+      backend:
+        condition: service_healthy
+
+    networks:
+      - rag-network
+
+    restart: unless-stopped
+    init: true
+
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://127.0.0.1/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+networks:
+  rag-network:
+    driver: bridge

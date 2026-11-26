@@ -22,3 +22,6 @@ frontend/dist/
 .mypy_cache/
 # Local source documents
 data/documents/
+
+# Generated source bundle
+RAG_Source_Code.zip
