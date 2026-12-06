@@ -1,4 +1,11 @@
 
+FROM node:22-alpine AS frontend-build
+WORKDIR /frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend/ ./
+RUN npm run build
+
 # 1. Select Python base image
 FROM python:3.10-slim
 
@@ -40,6 +47,7 @@ ENV TRANSFORMERS_OFFLINE=1
 # 6. Copy application code
 COPY app/ ./app/
 COPY scripts/ ./scripts/
+COPY --from=frontend-build /frontend/dist ./frontend/dist/
 
 # 7. Create directories for persistent data
 RUN mkdir -p /app/data/documents \

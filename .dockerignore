@@ -22,7 +22,8 @@ __pycache__/
 data/
 *.zip
 
-# Frontend is built separately
-frontend/
+frontend/node_modules/
+frontend/dist/
+frontend/.env*
 
 # Existing Docker configuration files are not needed in build context

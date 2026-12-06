@@ -8,6 +8,7 @@ logger = logging.getLogger(__name__)
 
 from fastapi import FastAPI, HTTPException, Request, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
@@ -17,6 +18,7 @@ from app.ingestion.indexer import DocumentIndexer
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 UPLOAD_DIR = PROJECT_ROOT / "data" / "uploads"
+FRONTEND_DIST = PROJECT_ROOT / "frontend" / "dist"
 
 ALLOWED_EXTENSIONS = {".txt", ".pdf", ".docx"}
 MAX_FILE_SIZE = 10 * 1024 * 1024  # 10 MB
@@ -66,7 +68,6 @@ class AskRequest(BaseModel):
     )
 
 
-@app.get("/")
 def home():
     return {
         "message": "Enterprise RAG Knowledge Assistant API is running."
@@ -74,6 +75,7 @@ def home():
 
 
 @app.get("/health")
+@app.get("/api/health", include_in_schema=False)
 def health(request: Request):
     service = getattr(request.app.state, "rag_service", None)
     chunk_count = service.collection.count() if service else 0
@@ -90,6 +92,7 @@ def health(request: Request):
 
 
 @app.post("/ask")
+@app.post("/api/ask", include_in_schema=False)
 def ask_question(payload: AskRequest, request: Request):
     question = payload.question.strip()
 
@@ -118,6 +121,7 @@ def ask_question(payload: AskRequest, request: Request):
 
 
 @app.post("/upload")
+@app.post("/api/upload", include_in_schema=False)
 async def upload_document(
     request: Request,
     file: UploadFile = File(...),
@@ -217,3 +221,9 @@ async def upload_document(
 
     finally:
         await file.close()
+
+
+if (FRONTEND_DIST / "index.html").is_file():
+    app.mount("/", StaticFiles(directory=FRONTEND_DIST, html=True), name="frontend")
+else:
+    app.add_api_route("/", home)
